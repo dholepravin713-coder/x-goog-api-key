@@ -1,0 +1,270 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Pure token check (zero DB lookups, safe inside list rules)
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'dholepravin713@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Full RBAC admin check for single-document operations
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateIso(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.languageCode in ['mr', 'hi', 'gu', 'en'] &&
+        data.cityId is string && data.cityId.size() >= 1 && data.cityId.size() <= 64 &&
+        data.stateCode is string && data.stateCode.size() >= 2 && data.stateCode.size() <= 10 &&
+        data.calendarViewStyle in ['TRADITIONAL', 'MODERN', 'COMPACT'] &&
+        data.reducedMotion is bool &&
+        data.quizScoreTotal is int && data.quizScoreTotal >= 0 && data.quizScoreTotal <= 1000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserReminder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidDateIso(data.dateIso) &&
+        data.timeText is string && data.timeText.size() >= 4 && data.timeText.size() <= 10 &&
+        data.category in ['EKADASHI', 'FESTIVAL', 'BIRTHDAY', 'HOLIDAY', 'EXAM', 'PERSONAL'] &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserFeedback(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.category in ['PANCHANG_CORRECTION', 'FESTIVAL', 'EXAM_FACT', 'FEATURE', 'GENERAL'] &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 1000 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.status in ['OPEN', 'REVIEWED', 'RESOLVED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomCalendarEntry(data) {
+      return data.entryType in ['FESTIVAL', 'EXAM_FACT', 'HOLIDAY', 'ARTICLE', 'ANNOUNCEMENT'] &&
+        isValidDateIso(data.dateIso) &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 160 &&
+        data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 160 &&
+        data.titleHi is string && data.titleHi.size() >= 1 && data.titleHi.size() <= 160 &&
+        data.titleGu is string && data.titleGu.size() >= 1 && data.titleGu.size() <= 160 &&
+        data.summaryEn is string && data.summaryEn.size() >= 1 && data.summaryEn.size() <= 2000 &&
+        data.summaryMr is string && data.summaryMr.size() >= 1 && data.summaryMr.size() <= 2000 &&
+        data.summaryHi is string && data.summaryHi.size() >= 1 && data.summaryHi.size() <= 2000 &&
+        data.summaryGu is string && data.summaryGu.size() >= 1 && data.summaryGu.size() <= 2000 &&
+        data.sourceRef is string && data.sourceRef.size() >= 1 && data.sourceRef.size() <= 240 &&
+        data.published is bool &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSafeAdUrl(val) {
+      return val is string && val.size() <= 300 && (val == '' || val.matches('^https://.*') || val.matches('^tel:[+0-9\\- ]+$'));
+    }
+
+    function isValidAppConfig(data) {
+      return data.adsEnabled is bool &&
+        data.homeBannerEnabled is bool &&
+        (!('calendarAdEnabled' in data) || data.calendarAdEnabled is bool) &&
+        (!('panchangAdEnabled' in data) || data.panchangAdEnabled is bool) &&
+        (!('articlesAdEnabled' in data) || data.articlesAdEnabled is bool) &&
+        (!('adMode' in data) || data.adMode in ['ADMOB', 'SPONSOR', 'BOTH']) &&
+        (!('admobBannerUnitId' in data) || (data.admobBannerUnitId is string && data.admobBannerUnitId.size() <= 100)) &&
+        (!('sponsorTitle' in data) || (data.sponsorTitle is string && data.sponsorTitle.size() <= 100)) &&
+        (!('sponsorSubtitle' in data) || (data.sponsorSubtitle is string && data.sponsorSubtitle.size() <= 220)) &&
+        (!('sponsorCtaLabel' in data) || (data.sponsorCtaLabel is string && data.sponsorCtaLabel.size() <= 40)) &&
+        (!('sponsorTargetUrl' in data) || isValidSafeAdUrl(data.sponsorTargetUrl)) &&
+        data.minYear is int && data.minYear >= 1900 && data.minYear <= 2026 &&
+        data.maxYear is int && data.maxYear >= 2026 && data.maxYear <= 2150 &&
+        data.minYear <= data.maxYear &&
+        data.appVersionLabel is string && data.appVersionLabel.size() >= 1 && data.appVersionLabel.size() <= 40 &&
+        (!('bannerNotice' in data) || (data.bannerNotice is string && data.bannerNotice.size() <= 300)) &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+        data.targetCollection is string && data.targetCollection.size() >= 1 && data.targetCollection.size() <= 60 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.role in ['ADMIN', 'EDITOR'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles & Reminders Subcollection
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'cityId', 'stateCode', 'calendarViewStyle', 'reducedMotion', 'quizScoreTotal', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'languageCode', 'cityId', 'stateCode', 'calendarViewStyle', 'reducedMotion', 'quizScoreTotal', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'languageCode', 'cityId', 'stateCode', 'calendarViewStyle', 'reducedMotion', 'quizScoreTotal', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(reminderId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'title', 'dateIso', 'timeText', 'category', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'dateIso', 'timeText', 'category', 'note', 'active', 'createdAt', 'updatedAt']) &&
+          isValidUserReminder(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(reminderId) &&
+          isValidUserReminder(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dateIso', 'timeText', 'category', 'note', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+    }
+
+    // 2. User Feedback & Data Corrections
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(feedbackId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['userId', 'category', 'message', 'rating', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'category', 'message', 'rating', 'status', 'createdAt', 'updatedAt']) &&
+        isValidUserFeedback(incoming());
+      allow update: if isSignedIn() &&
+        isValidId(feedbackId) &&
+        isValidUserFeedback(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (existing().userId == request.auth.uid && existing().status == 'OPEN' && incoming().status == 'OPEN' && incoming().diff(existing()).affectedKeys().hasOnly(['message', 'rating', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(feedbackId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Admin-Managed Official Calendar Entries
+    match /custom_entries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isBootstrappedAdmin());
+      allow create: if isAdmin() &&
+        isValidId(entryId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll(['entryType', 'dateIso', 'titleEn', 'titleMr', 'titleHi', 'titleGu', 'summaryEn', 'summaryMr', 'summaryHi', 'summaryGu', 'sourceRef', 'published', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['entryType', 'dateIso', 'titleEn', 'titleMr', 'titleHi', 'titleGu', 'summaryEn', 'summaryMr', 'summaryHi', 'summaryGu', 'sourceRef', 'published', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidCustomCalendarEntry(incoming());
+      allow update: if isAdmin() &&
+        isValidId(entryId) &&
+        isValidCustomCalendarEntry(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['entryType', 'dateIso', 'titleEn', 'titleMr', 'titleHi', 'titleGu', 'summaryEn', 'summaryMr', 'summaryHi', 'summaryGu', 'sourceRef', 'published', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // 4. Remote App Config (Ads, AdMob, Direct Sponsor, Year Range, Version)
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll(['adsEnabled', 'homeBannerEnabled', 'minYear', 'maxYear', 'appVersionLabel', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['adsEnabled', 'homeBannerEnabled', 'calendarAdEnabled', 'panchangAdEnabled', 'articlesAdEnabled', 'adMode', 'admobBannerUnitId', 'sponsorTitle', 'sponsorSubtitle', 'sponsorCtaLabel', 'sponsorTargetUrl', 'minYear', 'maxYear', 'appVersionLabel', 'bannerNotice', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidAppConfig(incoming());
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidAppConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['adsEnabled', 'homeBannerEnabled', 'calendarAdEnabled', 'panchangAdEnabled', 'articlesAdEnabled', 'adMode', 'admobBannerUnitId', 'sponsorTitle', 'sponsorSubtitle', 'sponsorCtaLabel', 'sponsorTargetUrl', 'minYear', 'maxYear', 'appVersionLabel', 'bannerNotice', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 5. Immutable Admin Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 6. Admin Registry (Bootstrapped Admin Managed)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isBootstrappedAdmin());
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        incoming().userId == adminUid &&
+        incoming().keys().hasAll(['userId', 'role', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'role', 'createdAt']) &&
+        isValidAdminRecord(incoming());
+      allow update, delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+  }
+}

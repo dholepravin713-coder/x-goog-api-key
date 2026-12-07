@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "languageCode": { "type": "string", "enum": ["mr", "hi", "gu", "en"], "description": "Selected UI language." },
+        "cityId": { "type": "string", "description": "Selected city ID for Panchang calculations." },
+        "stateCode": { "type": "string", "description": "Selected Indian state code for holidays." },
+        "calendarViewStyle": { "type": "string", "enum": ["TRADITIONAL", "MODERN", "COMPACT"], "description": "Calendar view mode." },
+        "reducedMotion": { "type": "boolean", "description": "Accessibility reduced motion preference." },
+        "quizScoreTotal": { "type": "integer", "description": "Cumulative daily competitive exam quiz score." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "languageCode", "cityId", "stateCode", "calendarViewStyle", "reducedMotion", "quizScoreTotal", "createdAt", "updatedAt"]
+    },
+    "UserReminder": {
+      "title": "UserReminder",
+      "description": "Personal reminder for Ekadashi, festivals, holidays, exams, or birthdays.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Reminder title." },
+        "dateIso": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "timeText": { "type": "string", "description": "Reminder time HH:mm." },
+        "category": { "type": "string", "enum": ["EKADASHI", "FESTIVAL", "BIRTHDAY", "HOLIDAY", "EXAM", "PERSONAL"], "description": "Reminder category." },
+        "note": { "type": "string", "description": "Optional note." },
+        "active": { "type": "boolean", "description": "Whether the reminder is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "title", "dateIso", "timeText", "category", "active", "createdAt", "updatedAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "User-submitted feedback or data correction report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitter Firebase Auth UID." },
+        "category": { "type": "string", "enum": ["PANCHANG_CORRECTION", "FESTIVAL", "EXAM_FACT", "FEATURE", "GENERAL"], "description": "Feedback category." },
+        "message": { "type": "string", "description": "Feedback content." },
+        "rating": { "type": "integer", "description": "Rating from 1 to 5." },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "RESOLVED"], "description": "Admin moderation status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "category", "message", "rating", "status", "createdAt", "updatedAt"]
+    },
+    "CustomCalendarEntry": {
+      "title": "CustomCalendarEntry",
+      "description": "Admin-managed multilingual calendar festival, holiday, exam fact, or article entry.",
+      "type": "object",
+      "properties": {
+        "entryType": { "type": "string", "enum": ["FESTIVAL", "EXAM_FACT", "HOLIDAY", "ARTICLE", "ANNOUNCEMENT"], "description": "Content category." },
+        "dateIso": { "type": "string", "description": "Associated ISO date YYYY-MM-DD." },
+        "titleEn": { "type": "string", "description": "English title." },
+        "titleMr": { "type": "string", "description": "Marathi title." },
+        "titleHi": { "type": "string", "description": "Hindi title." },
+        "titleGu": { "type": "string", "description": "Gujarati title." },
+        "summaryEn": { "type": "string", "description": "English description." },
+        "summaryMr": { "type": "string", "description": "Marathi description." },
+        "summaryHi": { "type": "string", "description": "Hindi description." },
+        "summaryGu": { "type": "string", "description": "Gujarati description." },
+        "sourceRef": { "type": "string", "description": "Verified authoritative source reference." },
+        "published": { "type": "boolean", "description": "Publication visibility state." },
+        "updatedBy": { "type": "string", "description": "Admin UID who last updated." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["entryType", "dateIso", "titleEn", "titleMr", "titleHi", "titleGu", "summaryEn", "summaryMr", "summaryHi", "summaryGu", "sourceRef", "published", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Remote admin settings for Google AdMob, direct sponsor banners, extended year range, and app version notices.",
+      "type": "object",
+      "properties": {
+        "adsEnabled": { "type": "boolean", "description": "Master remote ad visibility toggle." },
+        "homeBannerEnabled": { "type": "boolean", "description": "Home bottom banner toggle." },
+        "calendarAdEnabled": { "type": "boolean", "description": "Calendar below-grid ad toggle." },
+        "panchangAdEnabled": { "type": "boolean", "description": "Panchang screen ad toggle." },
+        "articlesAdEnabled": { "type": "boolean", "description": "Previous pages native ad toggle." },
+        "adMode": { "type": "string", "enum": ["ADMOB", "SPONSOR", "BOTH"], "description": "Active monetization mode." },
+        "admobBannerUnitId": { "type": "string", "description": "Google AdMob Banner Ad Unit ID." },
+        "sponsorTitle": { "type": "string", "description": "Direct custom sponsor headline." },
+        "sponsorSubtitle": { "type": "string", "description": "Direct custom sponsor offer details." },
+        "sponsorCtaLabel": { "type": "string", "description": "Direct sponsor button text." },
+        "sponsorTargetUrl": { "type": "string", "description": "Validated https:// or tel: destination link." },
+        "minYear": { "type": "integer", "description": "Minimum selectable calendar year." },
+        "maxYear": { "type": "integer", "description": "Maximum selectable calendar year." },
+        "appVersionLabel": { "type": "string", "description": "Published version string." },
+        "bannerNotice": { "type": "string", "description": "Optional cultural or festival announcement banner." },
+        "updatedBy": { "type": "string", "description": "Admin UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["adsEnabled", "homeBannerEnabled", "minYear", "maxYear", "appVersionLabel", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit record of administrative modifications.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "Admin UID." },
+        "actorEmail": { "type": "string", "description": "Admin email." },
+        "action": { "type": "string", "description": "Action verb." },
+        "targetCollection": { "type": "string", "description": "Collection modified." },
+        "targetId": { "type": "string", "description": "Document ID modified." },
+        "summary": { "type": "string", "description": "Summary of change." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Admin Firebase Auth UID." },
+        "role": { "type": "string", "enum": ["ADMIN", "EDITOR"], "description": "Admin role." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user cloud preferences and quiz progress."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/UserReminder" },
+      "description": "User personal reminders for Ekadashi, festivals, holidays, exams, and custom events."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "User feedback and Panchang correction reports."
+    },
+    "/custom_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/CustomCalendarEntry" },
+      "description": "Admin-managed multilingual calendar entries, articles, and announcements."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Remote application configuration including advertisement toggles and year bounds."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit log."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Role-based access control registry for administrators."
+    }
+  }
+}
